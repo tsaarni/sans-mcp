@@ -11,7 +11,7 @@ The module provides the following features:
 - **Stdio-to-HTTP proxy:** Converts stdio MCP servers to Streamable HTTP endpoints.
 - **Single-file module with no dependencies:** Uses only the Python standard library.
 
-A downside is that each Python script reconnects to the MCP server and fetches the tool list again, though this is generally fast and happens internally without being visible to the LLM.
+A downside is that each Python script reconnects to the MCP server and fetches the tool list again, though this is generally fast and happens internally without being visible to the LLM. To keep one connection open across scripts, see [Persistent Sessions](#persistent-sessions).
 
 ![sans-mcp architecture diagram](assets/sans-mcp-diagram-light.png#gh-light-mode-only)
 ![sans-mcp architecture diagram](assets/sans-mcp-diagram-dark.png#gh-dark-mode-only)
@@ -85,6 +85,17 @@ with sans_mcp.connect("python3 tests/mock_server.py") as m:
     for item in items:
         info = m.tools.get_item(item_id=item["id"])
         print(f"{info['name']}: {info['status']}")
+```
+
+### Persistent Sessions
+
+To keep the MCP connection, server state, and intermediate results in memory between separate agent commands, run `sans_mcp` inside a persistent Python session such as [`pysess`](https://github.com/tsaarni/pysess). The connection stays open until the session ends, so stdio servers are not restarted and the tool list is fetched only once:
+
+```bash
+pysess new -n mcp -c 'import sans_mcp; m = sans_mcp.connect("python3 tests/mock_server.py")'
+pysess exec mcp -c 'items = m.tools.list_items(category="hardware")'
+pysess exec mcp -c 'print([m.tools.get_item(item_id=i["id"])["status"] for i in items])'
+pysess kill mcp   # Terminates the session and the stdio server
 ```
 
 ### Stdio-to-HTTP Proxy
